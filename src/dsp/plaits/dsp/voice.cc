@@ -36,6 +36,7 @@ using namespace stmlib;
 
 void Voice::Init(BufferAllocator* allocator) {
   engines_.Init();
+  live_timbre = live_morph = 0.0f;
 
   engines_.RegisterInstance(&virtual_analog_vcf_engine_, false, 1.0f, 1.0f);
   engines_.RegisterInstance(&phase_distortion_engine_, false, 0.7f, 0.7f);
@@ -223,6 +224,9 @@ void Voice::Render(
       0.0f,
       0.0f,
       1.0f);
+
+  live_timbre = p.timbre;  // live_mod
+  live_morph = p.morph;
 
   bool already_enveloped = pp_s.already_enveloped;
   e->Render(p, out_buffer_, aux_buffer_, size, &already_enveloped);

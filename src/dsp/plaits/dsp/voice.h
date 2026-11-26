@@ -176,6 +176,12 @@ class Voice {
       Frame* frames,
       size_t size);
   inline int active_engine() const { return previous_engine_index_; }
+
+  // Where the sound had TIMBRE and MORPH in the last Render (0..1, after the
+  // internal envelope's modulation and the clamp, as the engine got them);
+  // read by the host's get_param("live_mod"). Added for Pung.
+  float live_timbre;
+  float live_morph;
     
  private:
   void ComputeDecayParameters(const Patch& settings);

@@ -167,6 +167,11 @@ struct plaits_instance_t {
     // Chiptune arpeggiator self-clock and gate envelope
     float chiptune_clock_phase;  // 0-1 accumulator for arp self-clock
     float chiptune_gate_env;     // amplitude envelope for note-off release
+
+    // Modulation, live (get_param("live_mod")): true while a note is held or
+    // the last block was heard (its peak at least 4 LSB, about -78 dBFS: the
+    // release and the engines' own tails)
+    bool live_sounding;
 };
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -185,6 +190,7 @@ static void* create_instance(const char* module_dir, const char* json_defaults) 
     // Initialize Plaits voice
     inst->allocator.Init(inst->shared_buffer, BUFFER_SIZE);
     inst->voice.Init(&inst->allocator);
+    inst->live_sounding = false;
 
     // Default parameter values
     inst->engine             = 0;
@@ -702,6 +708,15 @@ static int get_single_param(const plaits_instance_t* inst, const char* key,
 static int get_param(void* instance, const char* key, char* buf, int buf_len) {
     const plaits_instance_t* inst = (const plaits_instance_t*)instance;
 
+    // Modulation, live: where the sound has TIMBRE and MORPH now (0..1, the
+    // knobs moved by the internal decay envelope through TIMBRE MOD and MORPH
+    // MOD, as Voice::Render gave them to the engine); {} while nothing sounds
+    if (strcmp(key, "live_mod") == 0) {
+        if (!inst->live_sounding) return snprintf(buf, buf_len, "{}");
+        return snprintf(buf, buf_len, "{\"timbre\":%.4f,\"morph\":%.4f}",
+                        inst->voice.live_timbre, inst->voice.live_morph);
+    }
+
     // Individual param read
     int r = get_single_param(inst, key, buf, buf_len);
     if (r >= 0) return r;
@@ -993,6 +1008,14 @@ static void render_block(void* instance, int16_t* out_lr, int frames) {
         out_lr[i * 2]     = s;
         out_lr[i * 2 + 1] = s;
     }
+
+    // live_mod: is anything heard (see live_sounding)
+    int live_peak = 0;
+    for (int i = 0; i < frames; i++) {
+        int a = out_lr[i * 2] < 0 ? -out_lr[i * 2] : out_lr[i * 2];
+        if (a > live_peak) live_peak = a;
+    }
+    inst->live_sounding = inst->note_active || live_peak >= 4;
 }
 
 // ──────────────────────────────────────────────────────────────────────────
